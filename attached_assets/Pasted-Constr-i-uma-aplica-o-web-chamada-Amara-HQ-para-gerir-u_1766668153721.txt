@@ -1,0 +1,218 @@
+Constrói uma aplicação web chamada Amara HQ para gerir um sistema multi-agente (via Dify) e reuniões. O sistema recebe eventos por webhook do n8n, cria alertas, permite reuniões com vários agentes a falar entre si, e guarda decisões/tasks num Google Sheets.
+
+0) Preferências já decididas
+
+Notificações: apenas dentro da app (sem Telegram/email por agora).
+
+Agentes: todos os agentes são chamados via Dify API. As keys/URLs eu adiciono no fim (setup).
+
+Google: a app deve ter um Setup Screen que me pede credenciais Google e o Spreadsheet ID.
+
+Login: app privada com password única (ex: “173558”).
+
+Implementar como APP_PASSWORD em env var (não hardcoded).
+
+Sessão simples com cookie/JWT.
+
+Rate-limit básico no login e lockout curto após X tentativas.
+
+1) MVP obrigatório
+
+Quero um MVP funcional em 3 fluxos:
+
+Receber webhooks do n8n (Daily Health Check e Weekly Report)
+
+Gerar alertas + criar reuniões e correr “rounds” de agentes
+
+Guardar outputs/decisões/tasks num Google Sheets (não guardar chat completo por defeito)
+
+2) Backend API
+
+Usar Node/Express ou Python/FastAPI (escolhe o que for mais rápido).
+Endpoints:
+
+POST /webhooks/n8n
+
+Protegido por Authorization: Bearer <N8N_WEBHOOK_SECRET>
+
+Idempotência por run_id (não duplicar)
+
+POST /login e POST /logout + middleware auth
+
+GET /alerts POST /alerts/:id/ack
+
+POST /meetings GET /meetings GET /meetings/:id
+
+POST /meetings/:id/messages (mensagem humana)
+
+POST /meetings/:id/run-round (dispara ronda de agentes)
+
+POST /meetings/:id/finalize (gera decisões + tasks + grava na Sheet)
+
+Persistência:
+
+SQLite para MVP (ou Postgres se fácil)
+Tabelas:
+
+events (run_id, type, payload, created_at)
+
+alerts (severity, status, summary, links, created_at)
+
+meetings (type, title, agenda, status, created_at)
+
+meeting_messages (meeting_id, author, content, created_at)
+
+decisions (meeting_id, decision, created_at)
+
+tasks (meeting_id, task, owner_agent, status, created_at)
+
+agent_runs (meeting_id/event_id, agent_name, prompt, output, created_at)
+
+3) Webhook payloads esperados
+3.1 Daily Health Check (do n8n)
+
+JSON exemplo:
+
+workflow: "daily_health_check"
+
+run_id
+
+timestamp
+
+severity: "OK" | "ATTENTION" | "CRITICAL"
+
+summary (1 linha)
+
+metrics_24h (obj)
+
+baseline_7d (obj)
+
+links.sheet_url
+
+Comportamento:
+
+OK: guardar evento, opcional criar log interno.
+
+ATTENTION: criar alerta + reunião opcional “Triagem” (ou deixar para eu abrir).
+
+CRITICAL: criar alerta + criar reunião automaticamente “Incidente” e abrir pronta.
+
+3.2 Weekly Report (do n8n)
+
+JSON:
+
+workflow: "weekly_report"
+
+run_id
+
+timestamp
+
+doc_url (Google Doc criado pelo n8n)
+
+links.sheet_url (se existir)
+
+Comportamento:
+
+Criar evento
+
+Criar reunião semanal “Weekly Review” com agenda default
+
+Disparar Reports Agent para propor 3 decisões e 5 tasks
+
+4) Motor multi-agente (via Dify)
+
+Agentes:
+
+Amara (CEO/COO): sintetiza e fecha decisões. É a “voz final”.
+
+Analytics: anomalias e explicações.
+
+Reports: leitura do weekly report/doc.
+
+Product: hipóteses e ações produto.
+
+Marketing: hipóteses e ações marketing/conteúdo.
+
+Mecânica de “round”:
+
+Amara abre com contexto e pergunta.
+
+Cada agente responde no formato:
+
+Observações (máx 3 bullets)
+
+Hipóteses (máx 3)
+
+Ações (máx 3)
+
+Amara sintetiza e finaliza:
+
+Decisões (máx 3)
+
+Tasks (máx 5)
+
+Nota para o Henrique (máx 6 linhas)
+
+Regras:
+
+Não inventar dados. Se faltar info, indicar “dados em falta”.
+
+Limitar custos: respostas curtas, sem repetir contexto todo.
+
+5) Google Sheets (memória de outputs)
+
+Por defeito guardar apenas:
+
+Meetings (id, data, tipo, resumo curto, links)
+
+Decisions (data, meeting_id, decision)
+
+Tasks (data, meeting_id, task, owner_agent, status)
+
+Alerts (data, severity, summary, status, links)
+
+Não guardar chat completo por defeito, mas implementar toggle SAVE_TRANSCRIPTS=true para guardar se eu quiser.
+
+Setup Screen:
+
+pedir SPREADSHEET_ID
+
+pedir método Google auth (OAuth ou Service Account)
+
+criar tabs automaticamente se não existirem:
+
+Decisions / Tasks / Meetings / Alerts
+
+6) UI
+
+Dashboard com:
+
+Login (password única)
+
+Página Alertas (OK/Attention/Critical + detalhe)
+
+Página Reuniões (criar/abrir)
+
+Sala de reunião (chat + botão “Run round” + botão “Finalize”)
+
+Página Decisions & Tasks (lista)
+
+7) Entregáveis
+
+Código completo backend + frontend
+
+.env.example com:
+
+APP_PASSWORD
+
+N8N_WEBHOOK_SECRET
+
+DIFY_API_URL + DIFY_API_KEY_* por agente
+
+SPREADSHEET_ID
+
+GOOGLE_*
+
+SAVE_TRANSCRIPTS
+
+Documentação curta + exemplo curl para webhook
