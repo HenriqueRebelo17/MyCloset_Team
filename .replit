@@ -37,3 +37,13 @@ author = "agent"
 task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
+
+[userenv]
+
+[userenv.shared]
+APP_PASSWORD = "173558"
+DIFY_API_URL = "https://api.dify.ai/v1"
+DIFY_API_KEY_AMARA = "app-bt9jg1Zy72oeP3b2krSKM8cY"
+DIFY_API_KEY_ANALYTICS = "app-KvIIUpzy2jArLqnPjpQ9NH7W"
+DIFY_API_KEY_PRODUCT = "app-Xc3gA1DMWwzFGgw4rrcScek6"
+DIFY_API_KEY_MARKETING = "app-foFjwFoW1mcPe335UHOyWYRw"
