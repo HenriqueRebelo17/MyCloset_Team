@@ -59,14 +59,17 @@ export default function LoginPage() {
       </header>
       <main className="flex-1 flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
-          <CardHeader className="text-center space-y-2">
-            <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
-              <Lock className="h-6 w-6 text-primary" />
+          <CardHeader className="text-center space-y-1">
+            <div className="mx-auto w-12 h-12 rounded-full bg-primary flex items-center justify-center mb-4">
+              <Lock className="h-6 w-6 text-primary-foreground" />
             </div>
-            <CardTitle className="text-2xl font-semibold" data-testid="text-login-title">
-              MyClosetBehindTheScenes
+            <CardTitle className="text-2xl font-semibold text-foreground" data-testid="text-login-title">
+              My Closet
             </CardTitle>
-            <CardDescription>
+            <p className="text-sm font-normal text-muted-foreground">
+              Behind the Scenes
+            </p>
+            <CardDescription className="pt-4">
               Introduza a password para aceder ao sistema
             </CardDescription>
           </CardHeader>
