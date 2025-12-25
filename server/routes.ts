@@ -15,6 +15,12 @@ import {
   getConfiguredAgents,
   isDifyConfigured,
 } from "./dify";
+import {
+  appendDecisionToSheet,
+  appendTaskToSheet,
+  updateTaskStatusInSheet,
+  isGoogleSheetsConfigured,
+} from "./google-sheets";
 
 const SessionStore = MemoryStore(session);
 
@@ -445,29 +451,65 @@ Formata a resposta claramente com headers para cada secção.
         content: `--- RESUMO FINAL ---\n\n${finalResponse.answer}`,
       });
 
+      const sheetsConfigured = await isGoogleSheetsConfigured();
+      
       const decisionMatches = finalResponse.answer.match(/(?:decisão|decision)[:\s]*([^\n]+)/gi) || [];
       for (const match of decisionMatches.slice(0, 3)) {
-        const decision = match.replace(/(?:decisão|decision)[:\s]*/i, "").trim();
-        if (decision) {
-          await storage.createDecision({
+        const decisionText = match.replace(/(?:decisão|decision)[:\s]*/i, "").trim();
+        if (decisionText) {
+          const newDecision = await storage.createDecision({
             meetingId: id,
-            decision,
+            decision: decisionText,
           });
+          
+          // Write to Google Sheets if configured
+          if (sheetsConfigured) {
+            try {
+              await appendDecisionToSheet({
+                id: newDecision.id,
+                meetingId: id,
+                meetingTitle: meeting.title,
+                decision: decisionText,
+                createdAt: new Date().toISOString(),
+              });
+            } catch (sheetsError) {
+              console.error("Failed to write decision to Sheets:", sheetsError);
+            }
+          }
         }
       }
 
       const taskMatches = finalResponse.answer.match(/(?:task|tarefa)[:\s]*([^\n]+)/gi) || [];
       for (const match of taskMatches.slice(0, 5)) {
-        const task = match.replace(/(?:task|tarefa)[:\s]*/i, "").trim();
-        if (task) {
-          const ownerMatch = task.match(/\(([^)]+)\)/);
+        const taskText = match.replace(/(?:task|tarefa)[:\s]*/i, "").trim();
+        if (taskText) {
+          const ownerMatch = taskText.match(/\(([^)]+)\)/);
           const owner = ownerMatch ? ownerMatch[1] : "Henrique";
-          await storage.createTask({
+          const cleanTask = taskText.replace(/\([^)]+\)/, "").trim();
+          
+          const newTask = await storage.createTask({
             meetingId: id,
-            task: task.replace(/\([^)]+\)/, "").trim(),
+            task: cleanTask,
             ownerAgent: owner,
             status: "pending",
           });
+          
+          // Write to Google Sheets if configured
+          if (sheetsConfigured) {
+            try {
+              await appendTaskToSheet({
+                id: newTask.id,
+                meetingId: id,
+                meetingTitle: meeting.title,
+                task: cleanTask,
+                ownerAgent: owner,
+                status: "pending",
+                createdAt: new Date().toISOString(),
+              });
+            } catch (sheetsError) {
+              console.error("Failed to write task to Sheets:", sheetsError);
+            }
+          }
         }
       }
 
@@ -518,6 +560,16 @@ Formata a resposta claramente com headers para cada secção.
       const task = await storage.updateTaskStatus(id, status);
       if (!task) {
         return res.status(404).json({ message: "Task não encontrada" });
+      }
+
+      // Update status in Google Sheets if configured
+      const sheetsConfigured = await isGoogleSheetsConfigured();
+      if (sheetsConfigured) {
+        try {
+          await updateTaskStatusInSheet(id, status);
+        } catch (sheetsError) {
+          console.error("Failed to update task status in Sheets:", sheetsError);
+        }
       }
 
       return res.json(task);
